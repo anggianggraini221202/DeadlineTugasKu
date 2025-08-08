@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Manajemen Tugas & Deadline Mahasiswa dengan Undo</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<h1>Manajemen Tugas & Deadline</h1>
+
+<form id="taskForm">
+  <label for="title">Judul Tugas</label>
+  <input type="text" id="title" required placeholder="Contoh: Tugas Matematika" />
+
+  <label for="course">Mata Kuliah</label>
+  <input type="text" id="course" required placeholder="Contoh: Matematika Diskrit" />
+
+  <label for="deadline">Deadline</label>
+  <input type="date" id="deadline" required />
+
+  <button type="submit">Tambah Tugas</button>
+</form>
+
+<div class="filter-section">
+  <label for="filterCourse">Filter berdasarkan Mata Kuliah</label>
+  <select id="filterCourse">
+    <option value="all">Semua Mata Kuliah</option>
+  </select>
+  <button id="resetFilter">Reset Filter</button>
+</div>
+
+<button id="undoBtn">Undo Hapus Terakhir</button>
+
+<ul id="taskList"></ul>
+
+<footer>
+  &copy; 2025 Hak Cipta oleh Anggi Anggraini. Instagram: <a href="https://instagram.com/angginiarggna" target="_blank" rel="noopener">@angginiarggna</a> 
+</footer>
+
+<script>
+  const form = document.getElementById('taskForm');
+  const taskList = document.getElementById('taskList');
+  const filterCourse = document.getElementById('filterCourse');
+  const resetFilter = document.getElementById('resetFilter');
+  const undoBtn = document.getElementById('undoBtn');
+
+  let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+  let currentFilter = 'all';
+  let lastDeletedTask = null;
+  let lastDeletedIndex = null;
+
+  function formatTanggal(tanggal) {
+    const hariNama = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const bulanNama = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const d = new Date(tanggal);
+    const hari = hariNama[d.getDay()];
+    const tanggalNum = d.getDate();
+    const bulan = bulanNama[d.getMonth()];
+    const tahun = d.getFullYear();
+    return `${hari}, ${tanggalNum} ${bulan} ${tahun}`;
+  }
+
+  function saveTasks() {
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+  }
+
+  function getUniqueCourses() {
+    const courses = tasks.map(t => t.course.trim());
+    return [...new Set(courses)].sort();
+  }
+
+  function updateFilterOptions() {
+    const courses = getUniqueCourses();
+    filterCourse.innerHTML = '<option value="all">Semua Mata Kuliah</option>';
+    courses.forEach(course => {
+      const option = document.createElement('option');
+      option.value = course;
+      option.textContent = course;
+      filterCourse.appendChild(option);
+    });
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = '';
+
+    let filteredTasks = currentFilter === 'all'
+      ? tasks
+      : tasks.filter(t => t.course === currentFilter);
+
+    filteredTasks.sort((a,b) => new Date(a.deadline) - new Date(b.deadline));
+
+    if(filteredTasks.length === 0) {
+      taskList.innerHTML = '<li style="text-align:center; color:#7f8c8d;">Belum ada tugas</li>';
+      return;
+    }
+
+    filteredTasks.forEach((task, index) => {
+      const li = document.createElement('li');
+
+      li.innerHTML = `
+        <div class="task-info">
+          <div class="task-title">${task.title}</div>
+          <div class="task-course">${task.course}</div>
+          <div class="task-deadline">Deadline: ${formatTanggal(task.deadline)}</div>
+        </div>
+        <div class="btn-group">
+          <button onclick="completeTask(${index})">Selesai</button>
+        </div>
+      `;
+      taskList.appendChild(li);
+    });
+  }
+
+  function getRealIndex(filteredIndex) {
+    let filteredTasks = currentFilter === 'all'
+      ? tasks
+      : tasks.filter(t => t.course === currentFilter);
+
+    const task = filteredTasks[filteredIndex];
+    return tasks.findIndex(t => t === task);
+  }
+
+  function completeTask(index) {
+    let realIndex = getRealIndex(index);
+    lastDeletedTask = tasks[realIndex];
+    lastDeletedIndex = realIndex;
+    tasks.splice(realIndex, 1);
+    saveTasks();
+    updateFilterOptions();
+    renderTasks();
+    undoBtn.style.display = 'block';
+  }
+
+  undoBtn.addEventListener('click', () => {
+    if(lastDeletedTask !== null && lastDeletedIndex !== null) {
+      tasks.splice(lastDeletedIndex, 0, lastDeletedTask);
+      saveTasks();
+      updateFilterOptions();
+      renderTasks();
+      lastDeletedTask = null;
+      lastDeletedIndex = null;
+      undoBtn.style.display = 'none';
+    }
+  });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const newTask = {
+      title: form.title.value.trim(),
+      course: form.course.value.trim(),
+      deadline: form.deadline.value
+    };
+    tasks.push(newTask);
+    saveTasks();
+    form.reset();
+    updateFilterOptions();
+    renderTasks();
+  });
+
+  filterCourse.addEventListener('change', () => {
+    currentFilter = filterCourse.value;
+    renderTasks();
+  });
+
+  resetFilter.addEventListener('click', () => {
+    currentFilter = 'all';
+    filterCourse.value = 'all';
+    renderTasks();
+  });
+
+  updateFilterOptions();
+  renderTasks();
+
+  window.completeTask = completeTask;
+</script>
+
+</body>
+</html>
